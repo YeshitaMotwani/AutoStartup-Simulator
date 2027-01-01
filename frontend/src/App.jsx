@@ -4,6 +4,8 @@ import LiveLog from "./components/LiveLog";
 import ResultsDisplay from "./components/ResultsDisplay";
 import "./App.css";
 
+const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8000").replace(/\/$/, "");
+
 function App() {
   const [result, setResult] = useState(null);
   const [activeIdea, setActiveIdea] = useState(null);
@@ -15,7 +17,7 @@ function App() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:8000/generate", {
+      const res = await fetch(`${API_URL}/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ idea }),

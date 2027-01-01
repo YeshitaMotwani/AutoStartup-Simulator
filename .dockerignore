@@ -1,0 +1,8 @@
+﻿frontend
+venv
+.venv
+.git
+.env
+tests
+docs
+__pycache__

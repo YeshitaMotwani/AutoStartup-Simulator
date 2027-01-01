@@ -1,19 +1,22 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
 from fastapi.staticfiles import StaticFiles
-from backend.tools.deck_builder import DeckBuilder
+from pydantic import BaseModel
 import os
 import asyncio
-import json
 
+from backend.tools.deck_builder import DeckBuilder
 from backend.orchestration.graph import build_graph
 
 app = FastAPI()
+
+raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+allowed_origins = [o.strip().rstrip("/") for o in raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allowed_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -27,8 +30,13 @@ class IdeaRequest(BaseModel):
     idea: str
 
 
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
+
+
 @app.post("/generate")
-async def generate(req: IdeaRequest):
+async def generate(req: IdeaRequest, request: Request):
     """Runs the full pipeline synchronously, builds a deck, and returns the final state."""
     result = await asyncio.to_thread(_graph.invoke, {"idea": req.idea})
 
@@ -38,7 +46,7 @@ async def generate(req: IdeaRequest):
         "cmo_output": result.get("cmo_output"),
         "cfo_output": result.get("cfo_output"),
         "cto_output": result.get("cto_output"),
-	"landing_page_url": (result.get("cto_output") or {}).get("landing_page_url"),
+        "landing_page_url": (result.get("cto_output") or {}).get("landing_page_url"),
     }
 
     deck_filename = f"deck_{abs(hash(req.idea)) % 10**8}.pptx"
@@ -46,8 +54,9 @@ async def generate(req: IdeaRequest):
     try:
         builder = DeckBuilder()
         await asyncio.to_thread(builder.build_deck, ceo_output, deck_path)
-        deck_url = f"http://localhost:8000/decks/{deck_filename}"
-    except Exception as e:
+        base_url = os.getenv("PUBLIC_BASE_URL", str(request.base_url)).rstrip("/")
+        deck_url = f"{base_url}/decks/{deck_filename}"
+    except Exception:
         deck_url = None
 
     return {
@@ -57,7 +66,7 @@ async def generate(req: IdeaRequest):
         "cmo_output": result.get("cmo_output"),
         "cfo_output": result.get("cfo_output"),
         "cto_output": result.get("cto_output"),
-	"landing_page_url": (result.get("cto_output") or {}).get("landing_page_url"),
+        "landing_page_url": (result.get("cto_output") or {}).get("landing_page_url"),
         "investor_transcript": result.get("investor_transcript"),
         "investor_score": result.get("investor_score"),
         "deck_url": deck_url,
@@ -66,10 +75,7 @@ async def generate(req: IdeaRequest):
 
 
 async def real_log_stream(idea: str):
-    """Streams coarse-grained progress markers.
-    NOTE: still time-based, not tied to actual pipeline node completion (real fix needs
-    LangGraph astream — tracked as follow-up). Padded to roughly match real pipeline
-    duration (~45s) so 'Done.' doesn't appear before /generate actually finishes."""
+    """Streams coarse-grained progress markers."""
     steps = [
         f"Parsing idea: {idea}",
         "CMO agent: analyzing market...",
