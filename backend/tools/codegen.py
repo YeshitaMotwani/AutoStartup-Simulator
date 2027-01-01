@@ -18,9 +18,13 @@ SYSTEM_PROMPT = (
     "You are a frontend developer. Generate a SINGLE self-contained HTML file for a startup "
     "landing page using Tailwind CSS via the CDN script tag "
     '(<script src="https://cdn.tailwindcss.com"></script>). '
-    "Include: a hero section with headline + subheadline, a features section listing the MVP "
-    "features given, and a call-to-action section with an email signup form (no backend, just "
-    "markup). Respond with ONLY the raw HTML, starting with <!DOCTYPE html> and nothing else — "
+    "Keep the markup concise and clean (no inline SVG bloat or HTML comments). "
+    "Include all three complete sections: "
+    "(1) a hero section with headline, subheadline, and a CTA button linking to href=\"#signup\"; "
+    "(2) a features section listing EVERY provided MVP feature (short 1-sentence descriptions); "
+    "(3) a call-to-action section with id=\"signup\" containing an email signup form and a tiny "
+    "inline script that prevents default submission and displays a 'Thanks, you are on the waitlist!' message. "
+    "Respond with ONLY the complete raw HTML from <!DOCTYPE html> through </html> — "
     "no markdown fences, no explanation."
 )
 
@@ -64,7 +68,7 @@ def generate_landing_page(
     errors: List[str] = []
     for attempt in range(1, MAX_RETRIES + 1):
         prompt = _build_prompt(idea, mvp_features, tech_stack, previous_errors=errors)
-        raw = call_llm(prompt=prompt, system=SYSTEM_PROMPT, temperature=0.4)
+        raw = call_llm(prompt=prompt, system=SYSTEM_PROMPT, temperature=0.4, max_tokens=4096)
         html = _strip_fences(raw)
         is_valid, errors = validate_html(html)
         if is_valid:

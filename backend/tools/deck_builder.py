@@ -2,8 +2,9 @@
 Deck Builder — auto-generates pitch deck slides using python-pptx.
 Owner: Sakshi
 """
+import re
 from pptx import Presentation
-from pptx.util import Pt
+from pptx.util import Pt, Inches
 from pptx.dml.color import RGBColor
 from backend.tools.screenshot import screenshot_landing_page
 
@@ -29,16 +30,29 @@ class DeckBuilder:
         return bullets or ["Narrative not available."]
 
     @staticmethod
+    def _add_markdown_runs(paragraph, text: str):
+        """Render inline **bold** markers as real bold runs instead of raw asterisks."""
+        parts = re.split(r"(\*\*.*?\*\*)", text)
+        for part in parts:
+            if not part:
+                continue
+            run = paragraph.add_run()
+            if part.startswith("**") and part.endswith("**") and len(part) > 4:
+                run.text = part[2:-2]
+                run.font.bold = True
+            else:
+                run.text = part
+            run.font.size = BODY_FONT_SIZE
+            run.font.color.rgb = BODY_TEXT_COLOR
+
+    @staticmethod
     def _set_body_text(slide, lines: list):
         """Write a list of lines into the body placeholder with consistent styling."""
         body = slide.placeholders[1].text_frame
         body.clear()
         for i, line in enumerate(lines):
             p = body.paragraphs[0] if i == 0 else body.add_paragraph()
-            p.text = line
-            for run in p.runs:
-                run.font.size = BODY_FONT_SIZE
-                run.font.color.rgb = BODY_TEXT_COLOR
+            DeckBuilder._add_markdown_runs(p, line)
 
     def _add_slide(self, prs, title: str, lines: list):
         slide = prs.slides.add_slide(prs.slide_layouts[1])
@@ -113,7 +127,7 @@ class DeckBuilder:
             product_lines = ["Product details not available."]
         self._add_slide(prs, "Product & Tech", product_lines)
 
-	        # Slide 5.5: Landing Page Screenshot (from CTO's landing_page_path)
+        # Slide 5.5: Landing Page Screenshot (from CTO's landing_page_path)
         landing_page_path = cto.get("landing_page_path")
         if landing_page_path:
             screenshot_path = f"{output_path}_landing_screenshot.png"
@@ -125,7 +139,6 @@ class DeckBuilder:
                 title_run.font.size = TITLE_FONT_SIZE
                 title_run.font.bold = True
                 title_run.font.color.rgb = ACCENT_COLOR
-                from pptx.util import Inches
                 slide.shapes.add_picture(result, Inches(1), Inches(1.5), width=Inches(8))
 
         # Slide 6: Financials (from CFO)
