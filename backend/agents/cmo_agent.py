@@ -3,7 +3,10 @@ CMO Agent - Market Research & GTM Strategy
 Owner: Faiza
 """
 import json
-import ollama
+try:
+    import ollama
+except ImportError:
+    ollama = None
 from backend.models.llm_client import call_llm, FAST_MODEL
 from backend.utils.logger import get_logger
 from backend.config import GROQ_MODEL, OLLAMA_MODEL
@@ -26,18 +29,20 @@ class CMOAgent:
         return raw.strip()
 
     def _call_local_llm(self, prompt: str, system: str) -> str:
-        try:
-            response = ollama.chat(
-                model=OLLAMA_MODEL,
-                messages=[
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": prompt},
-                ],
-            )
-            return response["message"]["content"].strip()
-        except Exception as e:
-            logger.error(f"Local LLM call failed: {e}")
-            return ""
+      if ollama is None:
+          return ""
+      try:
+          response = ollama.chat(
+              model=OLLAMA_MODEL,
+              messages=[
+                  {"role": "system", "content": system},
+                  {"role": "user", "content": prompt},
+              ],
+          )
+          return response["message"]["content"].strip()
+      except Exception as e:
+          logger.error(f"Local LLM call failed: {e}")
+          return ""
 
     def analyze_market(self, idea: str) -> dict:
         """Estimate TAM/SAM/SOM for the given startup idea."""
